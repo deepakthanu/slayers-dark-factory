@@ -1,0 +1,36 @@
+name: Offline Docker Build & Test
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  docker-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check if Dockerfile exists
+        id: check_dockerfile
+        run: |
+          if [ -f "Dockerfile" ]; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+            echo "No Dockerfile yet - skipping build until agents generate the app."
+          fi
+
+      - name: Build Docker image
+        if: steps.check_dockerfile.outputs.exists == 'true'
+        run: docker build -t slayers-app .
+
+      - name: Test clean container with NO internet (--network none)
+        if: steps.check_dockerfile.outputs.exists == 'true'
+        run: |
+          docker run -d --name test-container --network none slayers-app
+          sleep 5
+          docker ps -f name=test-container
+          docker logs test-container
+          docker stop test-container
